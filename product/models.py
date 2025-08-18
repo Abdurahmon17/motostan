@@ -1,21 +1,20 @@
 from django.core.validators import MinValueValidator, MaxValueValidator
 from django.db import models
 from django.utils.translation import gettext_lazy as _
-
 from common.models import BaseModel
 
 
 class MainCategory(BaseModel):
     name = models.CharField(max_length=250)
     image = models.ImageField(upload_to='products/', null=True, blank=True)
-    
+
     def __str__(self):
         return self.name
-    
+
     class Meta:
         verbose_name = _("main category")
         verbose_name_plural = _("main categories")
-    
+
 
 class SubCategory(BaseModel):
     name = models.CharField(max_length=250)
@@ -29,9 +28,11 @@ class SubCategory(BaseModel):
     def __str__(self):
         return self.name
 
+
 class ProductCategory(BaseModel):
     name = models.CharField(max_length=250)
-    sub_category = models.ForeignKey(SubCategory, on_delete=models.SET_NULL, null=True, related_name="product_categories")
+    sub_category = models.ForeignKey(SubCategory, on_delete=models.SET_NULL, null=True,
+                                     related_name="product_categories")
     image = models.ImageField(upload_to='products/', null=True, blank=True)
 
     def __str__(self):
@@ -44,7 +45,8 @@ class ProductCategory(BaseModel):
 
 class Category(BaseModel):
     name = models.CharField(max_length=250)
-    product_category = models.ForeignKey(ProductCategory, on_delete=models.SET_NULL, null=True, related_name="categories")
+    product_category = models.ForeignKey(ProductCategory, on_delete=models.SET_NULL, null=True,
+                                         related_name="categories")
     image = models.ImageField(upload_to='products/', null=True, blank=True)
 
     def __str__(self):
@@ -53,18 +55,20 @@ class Category(BaseModel):
     class Meta:
         verbose_name = _("category")
         verbose_name_plural = _("categories")
-    
-class FifthCategroy(BaseModel):
+
+
+class FifthCategory(BaseModel):
     name = models.CharField(max_length=250)
-    category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True, blank=True, related_name="fifth_categroy")
+    category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True, blank=True,
+                                 related_name="fifth_category")
     image = models.ImageField(upload_to="products/", null=True, blank=True)
 
     def __str__(self):
         return self.name
-    
+
     class Meta:
         verbose_name = _("fifth category")
-        verbose_name_plural = _("fifth category")
+        verbose_name_plural = _("fifth categories")
 
 
 class Product(BaseModel):
@@ -75,11 +79,16 @@ class Product(BaseModel):
     name = models.CharField(max_length=250)
     item = models.CharField(max_length=250, unique=True)
     image = models.ImageField(upload_to='product/images/', null=True, blank=True)
-    main_category = models.ForeignKey(MainCategory, on_delete=models.SET_NULL, related_name='products', null=True, blank=True)
-    sub_category = models.ForeignKey(SubCategory, on_delete=models.SET_NULL, related_name='products', null=True, blank=True)
-    category = models.ForeignKey(ProductCategory, on_delete=models.SET_NULL, related_name='products', null=True, blank=True)
-    category_sub_category = models.ForeignKey(Category, on_delete=models.SET_NULL, related_name='product_sub_categories', null=True, blank=True)
-    fifth_category = models.ForeignKey(FifthCategroy, on_delete=models.SET_NULL, null=True, blank=True, related_name="products")
+    main_category = models.ForeignKey(MainCategory, on_delete=models.SET_NULL, related_name='products', null=True,
+                                      blank=True)
+    sub_category = models.ForeignKey(SubCategory, on_delete=models.SET_NULL, related_name='products', null=True,
+                                     blank=True)
+    category = models.ForeignKey(ProductCategory, on_delete=models.SET_NULL, related_name='products', null=True,
+                                 blank=True)
+    category_sub_category = models.ForeignKey(Category, on_delete=models.SET_NULL,
+                                              related_name='product_sub_categories', null=True, blank=True)
+    fifth_category = models.ForeignKey(FifthCategory, on_delete=models.SET_NULL, null=True, blank=True,
+                                       related_name="products")
 
     def __str__(self):
         return f"{self.id} - {self.name}"
@@ -88,16 +97,26 @@ class Product(BaseModel):
         verbose_name = _('product')
         verbose_name_plural = _('products')
 
-
     def clean(self):
         if self.sub_category and self.main_category and self.category and self.category_sub_category:
             if self.sub_category.main_category != self.main_category:
-                raise ValueError("")
+                raise ValueError("SubCategory must belong to the selected MainCategory.")
             if self.category.sub_category != self.sub_category:
-                raise ValueError("")
+                raise ValueError("ProductCategory must belong to the selected SubCategory.")
         super().clean()
 
     def save(self, *args, **kwargs):
+        # Agar main_category tanlanmagan bo'lsa, "Другое" (id=24) ni o'rnatish
+        if not self.main_category:
+            drugoe_main, _ = MainCategory.objects.get_or_create(id=24, defaults={'name': 'Другое'})
+            self.main_category = drugoe_main
+
+        # Agar sub_category tanlanmagan bo'lsa, "Другое" (id=59) ni o'rnatish
+        if not self.sub_category:
+            drugoe_sub, _ = SubCategory.objects.get_or_create(id=59, defaults={'name': 'Другое',
+                                                                               'main_category': self.main_category})
+            self.sub_category = drugoe_sub
+
         self.clean()
         super().save(*args, **kwargs)
 
@@ -109,12 +128,11 @@ class ProductInfo(BaseModel):
 
     def __str__(self):
         return self.name
-    
+
     class Meta:
         verbose_name = 'product info'
         verbose_name_plural = 'product infos'
-        unique_together = ("product", "name")  # Har bir product uchun name yagona bo‘lishi kerak
-
+        unique_together = ("product", "name")
 
 
 class ProductMedia(BaseModel):
