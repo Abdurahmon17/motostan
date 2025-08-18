@@ -192,8 +192,8 @@ class CategoriesListSerializer(serializers.ModelSerializer):
                 {
                     "id": product.id,
                     "name": product.name,
-                    "category_number": product.id,
-                    "categories": [],
+                    "category_number": 1,  # MainCategory o‘rniga 1
+                    "categories": [],      # SubCategory bo‘sh
                     "image": product.image.url if product.image else None
                 }
                 for product in products
@@ -204,6 +204,7 @@ class CategoriesListSerializer(serializers.ModelSerializer):
 
     def get_category_number(self, obj):
         return 1
+
 
 class FilterCategoryIdSerializer(serializers.Serializer):  # SerializerMethodField → Serializer
     main_category_id = serializers.IntegerField(required=False)
