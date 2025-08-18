@@ -87,6 +87,8 @@ class CategoriesListApiView(views.APIView):
             'sub_categories__product_categories__categories',
             'sub_categories__product_categories__categories__fifth_categroy',
         ).exclude(name="Boshqa") \
+         .exclude(sub_categories__name="Boshqa") \
+         .exclude(sub_categories__product_categories__name="Boshqa") \
          .order_by('created_at').distinct()
 
         serializer = serializers.CategoriesListSerializer(categories, many=True)
