@@ -28,6 +28,7 @@ class ProductByCategoryApiView(generics.ListAPIView):
         products = models.Product.objects.filter(category__id=self.kwargs.get('category_id'))
         return products
 
+
 class ProductByFifthCategoryApiView(generics.ListAPIView):
     pagination_class = pagination.CustomPagination
     serializer_class = serializers.ProductsSerializer
@@ -35,6 +36,7 @@ class ProductByFifthCategoryApiView(generics.ListAPIView):
     def get_queryset(self):
         products = models.Product.objects.filter(fifth_category__id=self.kwargs.get('category_id'))
         return products
+
 
 class MainProductByCategoryApiView(generics.ListAPIView):
     pagination_class = pagination.CustomPagination
@@ -81,24 +83,12 @@ class MainCategoryApiView(views.APIView):
 
 class CategoriesListApiView(views.APIView):
     def get(self, request):
-        categories = (
-            models.MainCategory.objects
-            .prefetch_related(
-                'sub_categories',
-                'sub_categories__product_categories',
-                'sub_categories__product_categories__categories',
-                'sub_categories__product_categories__categories__fifth_categroy',
-            )
-            .exclude(name__in=["Boshqa", "Другое"])
-            .exclude(sub_categories__name__in=["Boshqa", "Другое"])
-            .exclude(sub_categories__product_categories__name__in=["Boshqa", "Другое"])
-            .order_by('created_at')
-            .distinct()
-        )
-
+        categories = models.MainCategory.objects.prefetch_related(
+            'sub_categories', 'sub_categories__product_categories', 'sub_categories__product_categories__categories',
+            'sub_categories__product_categories__categories__fifth_categroy',
+        ).order_by('created_at').distinct()
         serializer = serializers.CategoriesListSerializer(categories, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
-
 
 
 class SearchApiView(generics.GenericAPIView):
@@ -107,7 +97,7 @@ class SearchApiView(generics.GenericAPIView):
     def post(self, request):
         serializer = serializers.SearchSerializer(data=request.data)
         serializer.is_valid()
-        query =serializer.validated_data.get('search', '')
+        query = serializer.validated_data.get('search', '')
         products = models.Product.objects.filter(name__istartswith=query)
         # # products = document.ProductDocument.search().query('match', name=query)
         #
@@ -138,4 +128,3 @@ class SearchApiView(generics.GenericAPIView):
             'products': serializers.ProductsSerializer(products, many=True).data,
             "item": serializers.ProductsSerializer(item, many=True).data,
         })
-    

@@ -1,6 +1,7 @@
 from django.core.validators import MinValueValidator, MaxValueValidator
 from django.db import models
 from django.utils.translation import gettext_lazy as _
+
 from common.models import BaseModel
 
 
@@ -57,10 +58,10 @@ class Category(BaseModel):
         verbose_name_plural = _("categories")
 
 
-class FifthCategory(BaseModel):
+class FifthCategroy(BaseModel):
     name = models.CharField(max_length=250)
     category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True, blank=True,
-                                 related_name="fifth_category")
+                                 related_name="fifth_categroy")
     image = models.ImageField(upload_to="products/", null=True, blank=True)
 
     def __str__(self):
@@ -68,7 +69,7 @@ class FifthCategory(BaseModel):
 
     class Meta:
         verbose_name = _("fifth category")
-        verbose_name_plural = _("fifth categories")
+        verbose_name_plural = _("fifth category")
 
 
 class Product(BaseModel):
@@ -87,7 +88,7 @@ class Product(BaseModel):
                                  blank=True)
     category_sub_category = models.ForeignKey(Category, on_delete=models.SET_NULL,
                                               related_name='product_sub_categories', null=True, blank=True)
-    fifth_category = models.ForeignKey(FifthCategory, on_delete=models.SET_NULL, null=True, blank=True,
+    fifth_category = models.ForeignKey(FifthCategroy, on_delete=models.SET_NULL, null=True, blank=True,
                                        related_name="products")
 
     def __str__(self):
@@ -100,23 +101,12 @@ class Product(BaseModel):
     def clean(self):
         if self.sub_category and self.main_category and self.category and self.category_sub_category:
             if self.sub_category.main_category != self.main_category:
-                raise ValueError("SubCategory must belong to the selected MainCategory.")
+                raise ValueError("")
             if self.category.sub_category != self.sub_category:
-                raise ValueError("ProductCategory must belong to the selected SubCategory.")
+                raise ValueError("")
         super().clean()
 
     def save(self, *args, **kwargs):
-        # Agar main_category tanlanmagan bo'lsa, "Другое" (id=24) ni o'rnatish
-        if not self.main_category:
-            drugoe_main, _ = MainCategory.objects.get_or_create(id=24, defaults={'name': 'Другое'})
-            self.main_category = drugoe_main
-
-        # Agar sub_category tanlanmagan bo'lsa, "Другое" (id=59) ni o'rnatish
-        if not self.sub_category:
-            drugoe_sub, _ = SubCategory.objects.get_or_create(id=59, defaults={'name': 'Другое',
-                                                                               'main_category': self.main_category})
-            self.sub_category = drugoe_sub
-
         self.clean()
         super().save(*args, **kwargs)
 
@@ -132,7 +122,7 @@ class ProductInfo(BaseModel):
     class Meta:
         verbose_name = 'product info'
         verbose_name_plural = 'product infos'
-        unique_together = ("product", "name")
+        unique_together = ("product", "name")  # Har bir product uchun name yagona bo‘lishi kerak
 
 
 class ProductMedia(BaseModel):

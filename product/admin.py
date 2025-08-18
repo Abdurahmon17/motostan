@@ -1,118 +1,68 @@
-from django.contrib import admin
-from django import forms
-from product.models import MainCategory, SubCategory, ProductCategory, Category, FifthCategory, Product, ProductInfo, ProductMedia, DiscountedProduct
+import os 
 
-class ProductAdminForm(forms.ModelForm):
-    class Meta:
-        model = Product
-        fields = '__all__'
+from django.contrib import admin, messages
+from django.urls import path
+from django.shortcuts import redirect
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        # Barcha maydonlarni ixtiyoriy qilish
-        self.fields['main_category'].required = False
-        self.fields['sub_category'].required = False
-        self.fields['category'].required = False
-        self.fields['category_sub_category'].required = False
-        self.fields['fifth_category'].required = False
+from product import models, form
 
-        # SubCategory ni MainCategory ga bog'liq holda filtrlaydi
-        if 'main_category' in self.data:
-            try:
-                main_category_id = int(self.data.get('main_category'))
-                self.fields['sub_category'].queryset = SubCategory.objects.filter(main_category_id=main_category_id)
-            except (ValueError, TypeError):
-                self.fields['sub_category'].queryset = SubCategory.objects.all()
-        elif self.instance.pk and self.instance.main_category:
-            self.fields['sub_category'].queryset = SubCategory.objects.filter(main_category_id=self.instance.main_category.id)
-        else:
-            self.fields['sub_category'].queryset = SubCategory.objects.all()
 
-        # ProductCategory ni SubCategory ga bog'liq holda filtrlaydi
-        if 'sub_category' in self.data:
-            try:
-                sub_category_id = int(self.data.get('sub_category'))
-                self.fields['category'].queryset = ProductCategory.objects.filter(sub_category_id=sub_category_id)
-            except (ValueError, TypeError):
-                self.fields['category'].queryset = ProductCategory.objects.all()
-        elif self.instance.pk and self.instance.sub_category:
-            self.fields['category'].queryset = ProductCategory.objects.filter(sub_category_id=self.instance.sub_category.id)
-        else:
-            self.fields['category'].queryset = ProductCategory.objects.all()
+class ProductMedia(admin.TabularInline):
+    model = models.ProductMedia
+    extra = 1
 
-        # Category ni ProductCategory ga bog'liq holda filtrlaydi
-        if 'category' in self.data:
-            try:
-                category_id = int(self.data.get('category'))
-                self.fields['category_sub_category'].queryset = Category.objects.filter(product_category_id=category_id)
-            except (ValueError, TypeError):
-                self.fields['category_sub_category'].queryset = Category.objects.all()
-        elif self.instance.pk and self.instance.category:
-            self.fields['category_sub_category'].queryset = Category.objects.filter(product_category_id=self.instance.category.id)
-        else:
-            self.fields['category_sub_category'].queryset = Category.objects.all()
+class ProductInfo(admin.TabularInline):
+    model = models.ProductInfo
+    extra = 0
 
-        # FifthCategory ni Category ga bog'liq holda filtrlaydi
-        if 'category_sub_category' in self.data:
-            try:
-                category_sub_category_id = int(self.data.get('category_sub_category'))
-                self.fields['fifth_category'].queryset = FifthCategory.objects.filter(category_id=category_sub_category_id)
-            except (ValueError, TypeError):
-                self.fields['fifth_category'].queryset = FifthCategory.objects.all()
-        elif self.instance.pk and self.instance.category_sub_category:
-            self.fields['fifth_category'].queryset = FifthCategory.objects.filter(category_id=self.instance.category_sub_category.id)
-        else:
-            self.fields['fifth_category'].queryset = FifthCategory.objects.all()
 
-class ProductAdmin(admin.ModelAdmin):
-    form = ProductAdminForm
-    list_display = ('id', 'name', 'main_category', 'sub_category', 'category', 'category_sub_category', 'fifth_category', 'price')
-    list_filter = ('main_category', 'sub_category', 'category', 'category_sub_category', 'fifth_category')
-    search_fields = ('name', 'item')
-    raw_id_fields = ('main_category', 'sub_category', 'category', 'category_sub_category', 'fifth_category')
+@admin.register(models.Product)
+class ProductModelAdmin(admin.ModelAdmin):
+    change_list_template = "admin/custom_changelist.html"
+    search_fields = ['name', 'item']
+    list_display = ["name","item", 'image']
+    list_filter = ['main_category']
+    list_editable = ['image']
+    inlines = [ProductMedia, ProductInfo]
+    form = form.Productorm
 
-@admin.register(MainCategory)
-class MainCategoryAdmin(admin.ModelAdmin):
-    list_display = ('id', 'name')
-    search_fields = ('name',)
+    def get_urls(self):
+        urls = super().get_urls()
+        custom_urls = [
+            path('admin/product/product/', self.update_data, name='update_data'),
+        ]
+        return custom_urls + urls
 
-@admin.register(SubCategory)
-class SubCategoryAdmin(admin.ModelAdmin):
-    list_display = ('id', 'name', 'main_category')
-    list_filter = ('main_category',)
-    search_fields = ('name',)
+    def update_data(self, request):
+        file_path = "/var/www/backend/moto"
+        # file_path = "/home/behruz/Repid-Projects/moto"
 
-@admin.register(ProductCategory)
-class ProductCategoryAdmin(admin.ModelAdmin):
-    list_display = ('id', 'name', 'sub_category')
-    list_filter = ('sub_category',)
-    search_fields = ('name',)
+        os.system(f"cd {file_path} && . venv/bin/activate && python3 utils.py")    
+        messages.success(request, "Ma'lumotlar muvaffaqiyatli yangilandi!")
+        return redirect("admin:product_product_changelist")  
 
-@admin.register(Category)
-class CategoryAdmin(admin.ModelAdmin):
-    list_display = ('id', 'name', 'product_category')
-    list_filter = ('product_category',)
-    search_fields = ('name',)
+    def changelist_view(self, request, extra_context=None):
+        products = models.Product.objects.all()
+        product_count = products.count()
+        product_with_image = products.filter(image__isnull=False).exclude(image='').count()
+        product_without_image = product_count - product_with_image
+        extra_context = extra_context or {}
+        extra_context['product_count'] = product_count
+        extra_context['product_without_image'] = product_without_image
+        extra_context['product_with_image'] = product_with_image
 
-@admin.register(FifthCategory)
-class FifthCategoryAdmin(admin.ModelAdmin):
-    list_display = ('id', 'name', 'category')
-    list_filter = ('category',)
-    search_fields = ('name',)
+        return super().changelist_view(request, extra_context=extra_context)
 
-@admin.register(ProductInfo)
+
+@admin.register(models.ProductInfo)
 class ProductInfoAdmin(admin.ModelAdmin):
-    list_display = ('id', 'name', 'product')
-    search_fields = ('name', 'product__name')
+    pass
 
-@admin.register(ProductMedia)
+@admin.register(models.ProductMedia)
 class ProductMediaAdmin(admin.ModelAdmin):
-    list_display = ('id', 'product')
-    search_fields = ('product__name',)
+    pass
 
-@admin.register(DiscountedProduct)
-class DiscountedProductAdmin(admin.ModelAdmin):
-    list_display = ('id', 'product')
-    search_fields = ('product__name',)
 
-admin.site.register(Product, ProductAdmin)
+@admin.register(models.MainCategory)
+class MainCategory(admin.ModelAdmin):
+    ...
