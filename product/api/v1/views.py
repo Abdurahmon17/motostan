@@ -82,8 +82,13 @@ class MainCategoryApiView(views.APIView):
 class CategoriesListApiView(views.APIView):
     def get(self, request):
         categories = models.MainCategory.objects.prefetch_related(
-            'sub_categories', 'sub_categories__product_categories', 'sub_categories__product_categories__categories', 'sub_categories__product_categories__categories__fifth_categroy',
-            ).order_by('created_at').distinct()
+            'sub_categories',
+            'sub_categories__product_categories',
+            'sub_categories__product_categories__categories',
+            'sub_categories__product_categories__categories__fifth_categroy',
+        ).exclude(name="Boshqa") \
+         .order_by('created_at').distinct()
+
         serializer = serializers.CategoriesListSerializer(categories, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
