@@ -24,7 +24,7 @@ class ProductsSerializer(serializers.ModelSerializer):
         ]
 
     def get_main_category(self, obj):
-        return obj.main_category.name if obj.main_category else "Boshqa"  # Default "Boshqa" qaytaradi
+        return obj.main_category.name if obj.main_category else "Другое"  # Default "Boshqa" qaytaradi
 
     def get_sub_category(self, obj):
         return obj.sub_category.name if obj.sub_category else None
@@ -116,7 +116,7 @@ class ProductSerializer(serializers.ModelSerializer):
 
     def get_main_category(self, obj):
         return {"id": obj.main_category.id, "name": obj.main_category.name} if obj.main_category else {"id": None,
-                                                                                                       "name": "Boshqa"}  # Default "Boshqa"
+                                                                                                       "name": "Другое"}  # Default "Boshqa"
 
     def get_sub_category(self, obj):
         return {"id": obj.sub_category.id, "name": obj.sub_category.name} if obj.sub_category else None
