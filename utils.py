@@ -18,62 +18,60 @@ def get_data():
     return data
 
 def get_or_create_category5(category5, main_category):
-    if category5 == "":
+    if category5 == "" or main_category is None:
         return None
-    else:
-        try:
-            category, created = models.FifthCategory.objects.get_or_create(
-                name=category5,
-                category=main_category
-            )
-        except IntegrityError:
-            category = models.FifthCategory.objects.get(name=category5)
-            created = False
-        return category
+    try:
+        category, created = models.FifthCategory.objects.get_or_create(
+            name=category5,
+            category=main_category
+        )
+    except IntegrityError:
+        category = models.FifthCategory.objects.get(name=category5)
+        created = False
+    return category
 
 def get_or_create_category4(category4, main_category):
-    if category4 == "":
+    if category4 == "" or main_category is None:
         return None
-    else:
-        try:
-            category, created = models.Category.objects.get_or_create(
-                name=category4,
-                product_category=main_category
-            )
-        except IntegrityError:
-            category = models.Category.objects.get(name=category4)
-            created = False
-        return category
+    try:
+        category, created = models.Category.objects.get_or_create(
+            name=category4,
+            product_category=main_category
+        )
+    except IntegrityError:
+        category = models.Category.objects.get(name=category4)
+        created = False
+    return category
 
 def get_or_create_category3(category3, main_category):
-    if category3 == "":
+    if category3 == "" or main_category is None:
         return None
-    else:
-        try:
-            category, created = models.ProductCategory.objects.get_or_create(
-                name=category3,
-                sub_category=main_category
-            )
-        except IntegrityError:
-            category = models.ProductCategory.objects.get(name=category3)
-            created = False
-        return category
+    try:
+        category, created = models.ProductCategory.objects.get_or_create(
+            name=category3,
+            sub_category=main_category
+        )
+    except IntegrityError:
+        category = models.ProductCategory.objects.get(name=category3)
+        created = False
+    return category
 
 def get_or_create_category2(category2, main_category):
-    if category2 == "":
+    if category2 == "" or main_category is None:
         return None
-    else:
-        try:
-            category, created = models.SubCategory.objects.get_or_create(
-                name=category2,
-                main_category=main_category
-            )
-        except IntegrityError:
-            category = models.SubCategory.objects.get(name=category2)
-            created = False
-        return category
+    try:
+        category, created = models.SubCategory.objects.get_or_create(
+            name=category2,
+            main_category=main_category
+        )
+    except IntegrityError:
+        category = models.SubCategory.objects.get(name=category2)
+        created = False
+    return category
 
 def get_or_create_category1(category1):
+    if category1 == "":
+        return None
     try:
         category, created = models.MainCategory.objects.get_or_create(
             name=category1,
@@ -130,44 +128,48 @@ def create_or_update_products(data):
     delete_data(data)
     i = 0
     for product in data:
-        name_text = product['display_name']
-        main_category = product['category']['level1']
-        if main_category == None or main_category == '':
-            main_category, created = models.MainCategory.objects.get_or_create(name='Другое')
+        name_text = product.get('display_name')
         if name_text == None or name_text == '':
             continue
-        article = replace_slash_with_space(product.get('article'))
-        if article == None or article == "":
+        article = replace_slash_with_space(product.get('article', ''))
+        if article == "":
             continue
         name = replace_slash_with_space(name_text)
-        description = replace_slash_with_space(product.get('description'))
-        price = product["price"] if product['price'] != "" or product['price'] != None else 0
-        if price != None:
-            price = float(price)
-        price_type = product['price_type']
+        description = replace_slash_with_space(product.get('description', ''))
+        price = product.get("price")
+        price = float(price) if price and price != "" else 0
+        price_type = product.get('price_type')
 
         # categories
-        category1 = get_or_create_category1(main_category)
-        category2 = get_or_create_category2(product['category']['level2'], category1)
+        main_category = product['category']['level1']
+        if main_category == None or main_category == '':
+            main_category, created = models.MainCategory.objects.get_or_create(id=24, defaults={'name': 'Другое'})
+        else:
+            main_category = get_or_create_category1(main_category)
+
+        category2 = get_or_create_category2(product['category']['level2'], main_category)
         category3 = get_or_create_category3(product['category']['level3'], category2)
         category4 = get_or_create_category4(product['category']['level4'], category3)
+        if category4 is None and product['category']['level5']:
+            continue  # Skip if category4 is None but level5 exists
         category5 = get_or_create_category5(product['category']['level5'], category4)
+
         p, created = models.Product.objects.update_or_create(
             item=article,
             defaults={
                 "name": name,
                 "description": description,
-                "price": price if price != None else 0,
+                "price": price,
                 "price_type": price_type,
-                "quantity_left": product["quantity"],
-                "main_category": category1,
+                "quantity_left": product.get("quantity"),
+                "main_category": main_category,
                 "sub_category": category2,
-                'category': category3,
-                'category_sub_category': category4,
+                "category": category3,
+                "category_sub_category": category4,
                 "fifth_category": category5,
             }
         )
-        if product['additional_properties'] != []:
+        if product.get('additional_properties'):
             for key, value in product['additional_properties'].items():
                 info, created = models.ProductInfo.objects.update_or_create(
                     product=p, name=key, defaults={'text': value}
